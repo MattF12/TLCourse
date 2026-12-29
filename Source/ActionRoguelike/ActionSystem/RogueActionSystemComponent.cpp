@@ -3,40 +3,113 @@
 
 #include "RogueActionSystemComponent.h"
 
+#include "RogueAction.h"
+#include "RogueAttributeSet.h"
+
 
 URogueActionSystemComponent::URogueActionSystemComponent()
 {
+	bWantsInitializeComponent = true;
+
+	AttributeSetClass = URogueAttributeSet::StaticClass();
 }
 
-void URogueActionSystemComponent::ApplyHealthChange(float InValueChange)
+void URogueActionSystemComponent::InitializeComponent()
 {
-	float OldHealth = Attributes.Health;
+	Super::InitializeComponent();
 
-	Attributes.Health = FMath::Clamp(Attributes.Health + InValueChange, 0.0f, Attributes.HealthMax);
+	Attributes = NewObject<URogueAttributeSet>(this, AttributeSetClass);
 
-	if (!FMath::IsNearlyEqual(OldHealth, Attributes.Health))
+	for (TFieldIterator<FStructProperty> PropIt(Attributes->GetClass()); PropIt; ++PropIt)
 	{
-		OnHealthChanged.Broadcast(Attributes.Health, OldHealth);
+		FRogueAttribute* FoundAttribute = PropIt->ContainerPtrToValuePtr<FRogueAttribute>(Attributes);
+		
+		FName AttributeTagName = FName("Attribute." + PropIt->GetName());
+		FGameplayTag AttributeTag = FGameplayTag::RequestGameplayTag(AttributeTagName);
+
+		CachedAttributes.Add(AttributeTag, FoundAttribute);
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("New Health: %f, Max Health: %f"), Attributes.Health, Attributes.HealthMax);
+	for (TSubclassOf<URogueAction> ActionClass : DefaultActions)
+	{
+		if (ensure(ActionClass))
+		{
+			GrantAction(ActionClass);
+		}
+	}
 }
 
-bool URogueActionSystemComponent::IsFullHealth() const
+void URogueActionSystemComponent::GrantAction(TSubclassOf<URogueAction> NewActionClass)
 {
-	return FMath::IsNearlyEqual(Attributes.HealthMax, Attributes.Health);
+	URogueAction* NewAction = NewObject<URogueAction>(this, NewActionClass);
+    Actions.Add(NewAction);
 }
 
-float URogueActionSystemComponent::GetHealth() const
+void URogueActionSystemComponent::StartAction(FGameplayTag InActionName)
 {
-	return Attributes.Health;
+	for (URogueAction* Action : Actions)
+	{
+		if (Action->GetActionName() == InActionName)
+		{
+			if (Action->CanStart())
+			{
+				Action->StartAction();
+			}
+			
+			return;
+		}
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("No Action found with name %s"), *InActionName.ToString());
 }
 
-float URogueActionSystemComponent::GetHealthMax() const
+void URogueActionSystemComponent::StopAction(FGameplayTag InActionName)
 {
-	return Attributes.HealthMax;
+	for (URogueAction* Action : Actions)
+	{
+		if (Action->GetActionName() == InActionName)
+		{
+			Action->StopAction();
+			return;
+		}
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("No Action found with name %s"), *InActionName.ToString());
 }
 
+void URogueActionSystemComponent::ApplyAttributeChange(FGameplayTag AttributeTag, float Delta, EAttributeModifyType ModifyType)
+{
+	FRogueAttribute* FoundAttribute = GetAttribute(AttributeTag);
+	check(FoundAttribute);
 
+	float OldValue = FoundAttribute->GetValue();
 
+	switch (ModifyType)
+	{
+	case Base:
+		FoundAttribute->Base += Delta;
+		break;
+	case Modifier:
+		FoundAttribute->Modifier += Delta;
+		break;
+	case OverrideBase:
+		FoundAttribute->Base = Delta;
+		break;
+	default:
+		check(false);
+	}
 
+	Attributes->PostAttributeChanged();
+
+	UE_LOGFMT(LogTemp, Log, "Attribute: {0}, New: {1}, Old: {2}",
+		AttributeTag.ToString(),
+		FoundAttribute->GetValue(),
+		OldValue);
+}
+
+FRogueAttribute* URogueActionSystemComponent::GetAttribute(FGameplayTag InAttributeTag)
+{
+	FRogueAttribute** FoundAttribute = CachedAttributes.Find(InAttributeTag);
+
+	return *FoundAttribute;
+}

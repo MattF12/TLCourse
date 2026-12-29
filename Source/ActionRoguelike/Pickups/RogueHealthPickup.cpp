@@ -2,7 +2,9 @@
 
 #include "ActionSystem/RogueActionSystemComponent.h"
 #include "Components/SphereComponent.h"
+#include "Core/RogueGameplayStatics.h"
 #include "Kismet/GameplayStatics.h"
+#include "World/SharedGameplayTags.h"
 
 ARogueHealthPickup::ARogueHealthPickup()
 {
@@ -21,10 +23,10 @@ void ARogueHealthPickup::OnActorOverlapped(UPrimitiveComponent* OverlappedCompon
 
 	// Assert if null, then we misconfigured what we can overlap with, any Pawn should have an action component
 	// Skip pickup if already full health
-	if (ensure(ActionComp != nullptr) && !ActionComp->IsFullHealth())
+	if (ensure(ActionComp != nullptr) && !URogueGameplayStatics::IsFullHealth(ActionComp))
 	{
 		// will clamp to the HealthMax
-		ActionComp->ApplyHealthChange(HealingAmount);
+		ActionComp->ApplyAttributeChange(SharedGameplayTags::Attribute_Health, HealingAmount, Base);
 
 		// Play before destroying actor, to have valid context and location
 		UGameplayStatics::PlaySoundAtLocation(this, PickupSound, GetActorLocation(), FRotator::ZeroRotator);

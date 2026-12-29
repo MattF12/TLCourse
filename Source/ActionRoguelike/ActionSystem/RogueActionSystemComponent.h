@@ -3,28 +3,26 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "Components/ActorComponent.h"
 #include "RogueActionSystemComponent.generated.h"
 
 
-USTRUCT(BlueprintType)
-struct FRogueAttributeSet
+struct FRogueAttribute;
+class URogueAttributeSet;
+class URogueAction;
+
+
+UENUM()
+enum EAttributeModifyType
 {
-	GENERATED_BODY()
-	
-	FRogueAttributeSet() :
-	Health(100.0f),
-	HealthMax(100.0f) {}
-
-	UPROPERTY(BlueprintReadOnly)
-	float Health;
-
-	UPROPERTY(BlueprintReadOnly)
-	float HealthMax;
+	Base,
+	Modifier,
+	OverrideBase,
+	Invalid
 };
 
-// "DYNAMIC": Allows delegate to be exposed to Blueprints
-// "MULTICAST": Allows for multiple listeners
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnHealthChanged, float, NewHealth, float, OldHealth);
 
 
@@ -35,23 +33,40 @@ class ACTIONROGUELIKE_API URogueActionSystemComponent : public UActorComponent
 
 public:
 
-	void ApplyHealthChange(float InValueChange);
+	void StartAction(FGameplayTag InActionName);
 
-	bool IsFullHealth() const;
+	void StopAction(FGameplayTag InActionName);
+
+	void ApplyAttributeChange(FGameplayTag AttributeTag, float Delta, EAttributeModifyType ModifyType);
 
 	UPROPERTY(BlueprintAssignable)
 	FOnHealthChanged OnHealthChanged;
 
-	float GetHealth() const;
+	FRogueAttribute* GetAttribute(FGameplayTag InAttributeTag);
 
-	float GetHealthMax() const;
+	virtual void InitializeComponent() override;
+
+	void GrantAction(TSubclassOf<URogueAction> NewActionClass);
+
+	FGameplayTagContainer ActiveGameplayTags;
 
 protected:
 
-	UPROPERTY(BlueprintReadOnly, Category="Attributes")
-	FRogueAttributeSet Attributes;
+	UPROPERTY()
+	TObjectPtr<URogueAttributeSet> Attributes;
+
+	TMap<FGameplayTag, FRogueAttribute*> CachedAttributes;
+
+	UPROPERTY(EditAnywhere, Category=Attributes, NoClear)
+	TSubclassOf<URogueAttributeSet> AttributeSetClass;
+
+	UPROPERTY()
+	TArray<TObjectPtr<URogueAction>> Actions;
+
+	UPROPERTY(EditAnywhere, Category="Actions")
+	TArray<TSubclassOf<URogueAction>> DefaultActions;
 
 public:
-	
+
 	URogueActionSystemComponent();
 };

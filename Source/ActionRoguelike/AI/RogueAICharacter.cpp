@@ -4,6 +4,7 @@
 #include "RogueAICharacter.h"
 
 #include "ActionSystem/RogueActionSystemComponent.h"
+#include "World/SharedGameplayTags.h"
 
 
 ARogueAICharacter::ARogueAICharacter()
@@ -16,7 +17,7 @@ float ARogueAICharacter::TakeDamage(float DamageAmount, struct FDamageEvent cons
 {
 	float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 	
-	ActionSystemComponent->ApplyHealthChange(-ActualDamage);
+	ActionSystemComponent->ApplyAttributeChange(SharedGameplayTags::Attribute_Health, -ActualDamage, Base);
 
 	return ActualDamage;
 }

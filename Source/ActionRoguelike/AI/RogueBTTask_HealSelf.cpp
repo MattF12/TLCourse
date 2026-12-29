@@ -5,6 +5,7 @@
 
 #include "AIController.h"
 #include "ActionSystem/RogueActionSystemComponent.h"
+#include "World/SharedGameplayTags.h"
 
 EBTNodeResult::Type URogueBTTask_HealSelf::ExecuteTask(UBehaviorTreeComponent& OwnerComp, uint8* NodeMemory)
 {
@@ -14,9 +15,8 @@ EBTNodeResult::Type URogueBTTask_HealSelf::ExecuteTask(UBehaviorTreeComponent& O
 	URogueActionSystemComponent* ActionComp = Pawn->GetComponentByClass<URogueActionSystemComponent>();
 	if (ensure(ActionComp))
 	{
-		UE_LOG(LogTemp, Log, TEXT("NPC is Healing self. Current HP: %f"), ActionComp->GetHealth());
 		
-		ActionComp->ApplyHealthChange(HealAmount);
+		ActionComp->ApplyAttributeChange(SharedGameplayTags::Attribute_Health, HealAmount, Base);
 		return EBTNodeResult::Succeeded;
 	}
 
